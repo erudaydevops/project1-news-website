@@ -1,0 +1,44 @@
+version: '3.8'
+
+services:
+  backend:
+    image: ${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/news-backend:${IMAGE_TAG:-latest}
+    container_name: news-backend-prod
+    environment:
+      - NODE_ENV=production
+      - PORT=5000
+    restart: always
+    networks:
+      - news-network
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:5000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    logging:
+      driver: "awslogs"
+      options:
+        awslogs-group: "/ecs/news-backend"
+        awslogs-region: "${AWS_REGION}"
+        awslogs-stream-prefix: "backend"
+
+  frontend:
+    image: ${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/news-frontend:${IMAGE_TAG:-latest}
+    container_name: news-frontend-prod
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    networks:
+      - news-network
+    restart: always
+    logging:
+      driver: "awslogs"
+      options:
+        awslogs-group: "/ecs/news-frontend"
+        awslogs-region: "${AWS_REGION}"
+        awslogs-stream-prefix: "frontend"
+
+networks:
+  news-network:
+    driver: bridge
